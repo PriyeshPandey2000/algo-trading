@@ -5,6 +5,7 @@ Conventions (verified against observed ex-date price ratios by vendors.tejhq.aud
   bonus   ratio_num : ratio_den  = bonus : held  BONUS ratio_from=held(den), ratio_to=bonus(num)   (2:1 = 2 new per 1 held)
   dividend cash_amount per share                 CASH_DIVIDEND (pay date unknown -> ledger default lag)
   demerger  no cost-basis fraction published     DEMERGER, INCOMPLETE on purpose (symbol blocked around it)
+  bonus of PREFERENCE shares (e.g. NCRPS)        NOT an equity bonus: no price factor; unmodelled (bonus_preference)
   rights/buyback/merger/other                    NOT modelled (reported; blocked only if a price effect is observed)
   agm                                            ignored (not a price event)
 """
@@ -41,6 +42,11 @@ def _num(v) -> float:
     return 0.0 if v is None or (isinstance(v, float) and math.isnan(v)) else float(v)
 
 
+def _is_preference_bonus(subject: str | None) -> bool:
+    s = (subject or "").lower()
+    return "ncrps" in s or "preference" in s or "preferance" in s
+
+
 def to_corporate_actions(
     actions: pd.DataFrame, rename: dict[str, str] | None = None, source: str = "TejHQ actions feed"
 ) -> ConvertedActions:
@@ -54,6 +60,10 @@ def to_corporate_actions(
             continue
         if t in UNMODELLED:
             out.unmodelled.append(UnmodelledAction(sym, r.ex_date, t, r.raw_subject))
+            continue
+        if t == "bonus" and _is_preference_bonus(r.raw_subject):
+            # e.g. TVS Motor 2025-08-25: 4 NCRPS (Rs10, 6% cumulative) per equity share; equity price basis unchanged.
+            out.unmodelled.append(UnmodelledAction(sym, r.ex_date, "bonus_preference", r.raw_subject))
             continue
         if t == "split":
             fv_from, fv_to = _num(r.face_value_from), _num(r.face_value_to)

@@ -142,6 +142,13 @@ def test_conversion_conventions_and_honesty():
     assert "NSE:FFF-EQ" not in by  # agm ignored
 
 
+def test_preference_share_bonus_is_not_an_equity_bonus():
+    df = actions_df([("TVS", "2025-08-25", "bonus", None, None, None, None, None, "Scheme Of Arrangement - Bonus Ncrps 4:1")])
+    c = to_corporate_actions(df)
+    assert not c.modelled and not c.incomplete
+    assert [(u.symbol, u.kind) for u in c.unmodelled] == [("NSE:TVS-EQ", "bonus_preference")]
+
+
 def test_conversion_applies_rename_to_canonical_ticker():
     df = actions_df([("OLD", "2024-01-05", "dividend", None, None, 1.0, None, None, "d")])
     assert to_corporate_actions(df, {"OLD": "NEW"}).modelled[0].symbol == "NSE:NEW-EQ"
