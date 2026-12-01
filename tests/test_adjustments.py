@@ -158,3 +158,28 @@ def test_save_and_load_verification_roundtrip(tmp_path):
     save_verification(rep, tmp_path / "v.json")
     assert load_verification(tmp_path / "v.json")["verdict"] == "NO_DATA"
     assert load_verification(tmp_path / "none.json") is None
+
+
+def test_banner_names_the_actual_provider_and_says_coverage_and_adjustments_are_unverified():
+    b = banner_for(DataStatus.UNVERIFIED, "tejhq")
+    assert "provider: tejhq" in b and "FYERS" not in b
+    assert "coverage is NOT attested" in b and "price adjustments are NOT verified" in b and "NOT RELIABLE" in b
+    assert "provider" not in banner_for(DataStatus.SYNTHETIC, "tejhq")                    # synthetic data has no provider
+    assert "provider: x" in banner_for(DataStatus.UNRELIABLE, "x") and "provider: x" in banner_for(DataStatus.VERIFIED, "x")
+    assert "UNVERIFIED DATA:" in banner_for(DataStatus.UNVERIFIED)                         # still works without a provider
+
+
+def test_result_banner_carries_the_stored_provider(tmp_path):
+    from india_algo.backtesting.config import load_backtest_settings
+    from india_algo.backtesting.data import load_market_data
+    from india_algo.backtesting.runner import run_backtest
+    from india_algo.synthetic import make_market, write_synthetic_store
+    bars, bench = make_market(8, years=2.5, seed=4, edge=True)
+    store = ParquetStore(tmp_path, provider="tejhq")
+    write_synthetic_store(store, bars, bench, "NSE:NIFTY50-INDEX", NOW)
+    for s in store.symbols():
+        store.set_adjustment_status(s, "unverified")
+    md = load_market_data(store, list(bars), "NSE:NIFTY50-INDEX", NOW, verification_path=tmp_path / "none.json")
+    r = run_backtest(md, load_backtest_settings("config/backtest.yaml"))
+    assert md.provider == "tejhq" and r.manifest["data_provider"] == "tejhq"
+    assert "provider: tejhq" in r.banner and "FYERS" not in r.banner and not r.reliable

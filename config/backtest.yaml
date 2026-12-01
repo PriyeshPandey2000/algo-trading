@@ -40,6 +40,11 @@ corporate_actions:           # docs/CORPORATE_ACTIONS_DESIGN.md
   entry_block_sessions: 5           # no new entries this close to an announced demerger/delisting
   assumed_notice_days: 7            # if announce_date is missing, assume it was announced this long before ex_date
   adjust_stops_for_dividends: true  # lower held stops by the dividend so the ex-date price drop cannot trigger a false stop
+  event_policy:                     # docs/CORPORATE_ACTIONS_DESIGN.md section 9 (research mode; the data gate is NOT affected)
+    enabled: false                  # true: demergers are excluded + indicators reset instead of price-adjusted
+    entry_block_before_sessions: 5  # no new entries this many sessions before a demerger
+    warmup_sessions: 50             # fresh sessions after the event before a signal is allowed (signal session included)
+    contamination_days: 100         # other exclusions (unexplained jumps, missing sessions) last this many calendar days
 
 costs:
   schedule_path: config/costs/india_equity.yaml

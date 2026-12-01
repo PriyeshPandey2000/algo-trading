@@ -105,11 +105,21 @@ def compute_eligibility(
     lineage: LineageMap | None = None,
     jump_tolerance_days: int = 4,
     contamination_days: int | None = None,
+    require_coverage: bool = True,
+    ignore_incomplete_kinds: tuple = (),
+    calendar: list[date] | None = None,
+    symbol_dates: dict[str, list[date]] | None = None,
 ) -> Eligibility:
     """Block (symbol, period) wherever corporate-action completeness cannot be established.
 
     jump_dates: dates of large unexplained-looking moves per symbol (from validation); a jump is EXPLAINED only if a
     split/bonus/demerger/delisting record has an ex_date within `jump_tolerance_days` of it.
+
+    Research options (the strict data gate never uses them, see docs/CORPORATE_ACTIONS_DESIGN.md section 8):
+      require_coverage=False        do not block for the ABSENCE of a coverage attestation (NO_COVERAGE/PARTIAL_COVERAGE)
+      ignore_incomplete_kinds       action kinds whose INCOMPLETE_ACTION block is handled elsewhere (event policy);
+                                    they still EXPLAIN jumps
+      calendar + symbol_dates       add DATA_GAP blocks where a symbol lacks sessions the calendar has inside its own range
     """
     el = Eligibility(window)
     lo_w, hi_w = window
@@ -123,7 +133,7 @@ def compute_eligibility(
             el.blocks.append(BlockReason(s, lo_w, hi_w, "NO_DATA", "no stored data inside the tested window"))
             continue
         recs = [c for c in coverage if c.symbol == s]
-        gaps = _uncovered(recs, lo, hi)
+        gaps = _uncovered(recs, lo, hi) if require_coverage else []
         for g_lo, g_hi in gaps:
             code = "NO_COVERAGE" if not [c for c in recs if c.complete] else "PARTIAL_COVERAGE"
             el.blocks.append(
@@ -140,6 +150,8 @@ def compute_eligibility(
             return max(lo, event - one), min(hi, event + pd.Timedelta(days=contamination_days).to_pytimedelta())
 
         for a in by_sym.get(s, []):
+            if a.kind in ignore_incomplete_kinds:
+                continue
             for defect in a.validate_complete():
                 b_lo, b_hi = span(a.ex_date)
                 if b_lo <= b_hi:
@@ -158,6 +170,14 @@ def compute_eligibility(
                             f"large one-day move on {j} with no matching corporate-action record",
                         )
                     )
+        if calendar is not None and symbol_dates is not None and s in symbol_dates:
+            have = set(symbol_dates[s])
+            missing = [d for d in calendar if lo <= d <= hi and d not in have]
+            if missing:
+                b_lo, _ = span(missing[0])
+                _, b_hi = span(missing[-1])
+                detail = f"{len(missing)} session(s) missing inside the symbol's own range (series change or halt)"
+                el.blocks.append(BlockReason(s, b_lo, b_hi, "DATA_GAP", detail))
         if lineage is not None:
             for lk in lineage.unresolved(s):
                 el.blocks.append(

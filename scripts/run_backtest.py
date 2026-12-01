@@ -34,6 +34,11 @@ def main() -> int:
     p.add_argument("--start")
     p.add_argument("--end")
     p.add_argument("--out", default=None)
+    p.add_argument("--provider", default="fyers", help="stored data provider directory (e.g. tejhq)")
+    p.add_argument("--ca-feed", default="config/corporate_actions/actions.csv",
+                   help="corporate-action CSV, e.g. data/reference/tejhq_actions.csv")
+    p.add_argument("--lineage", default="config/corporate_actions/lineage.csv")
+    p.add_argument("--universe-from-store", action="store_true", help="trade every stored symbol of --provider")
     a = p.parse_args()
     s = bootstrap(a.config)
     bt = load_backtest_settings(a.backtest_config)
@@ -48,18 +53,22 @@ def main() -> int:
         name = f"synthetic_{'edge' if a.edge else 'null'}_seed{a.seed}"
     else:
         uni = build_universe(s.universe)
+        store = ParquetStore(s.data.root, provider=a.provider)
+        symbols = [x for x in store.symbols() if x != uni.benchmark] if a.universe_from_store else list(uni.symbols)
+        ep = bt.corporate_actions.event_policy
         try:
-            md = load_market_data(ParquetStore(s.data.root), list(uni.symbols), uni.benchmark, now_ist(),
+            md = load_market_data(store, symbols, uni.benchmark, now_ist(),
                                   verification_path=s.data.reference_dir / "adjustment_verification.json",
                                   actions_path=Path("config/corporate_actions/verification_events.csv"),
-                                  corporate_actions_path=Path("config/corporate_actions/actions.csv"),
+                                  corporate_actions_path=Path(a.ca_feed),
                                   coverage_path=Path("config/corporate_actions/coverage.csv"),
-                                  lineage_path=Path("config/corporate_actions/lineage.csv"),
-                                  universe_warning=uni.warning)
+                                  lineage_path=Path(a.lineage),
+                                  universe_warning=uni.warning,
+                                  research_contamination_days=ep.contamination_days if ep.enabled else None)
         except FileNotFoundError as e:
             print(f"NO DATA: {e}\nDownload history first (scripts/download_history.py) or use --synthetic.")
             return 2
-        name = "fyers_universe"
+        name = f"{a.provider}_universe"
     print("=" * 100, "\n", md.status.value, ":", md.gate.reasons, "\n", "=" * 100, sep="")
     r = run_backtest(md, bt)
     out = Path(a.out or f"reports/output/{name}")

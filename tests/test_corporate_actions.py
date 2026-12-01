@@ -536,3 +536,24 @@ def test_csv_action_source_parses_all_kinds(tmp_path):
     assert [x.kind for x in a] == [ActionKind.SPLIT, ActionKind.CASH_DIVIDEND, ActionKind.DEMERGER, ActionKind.DELISTING]
     assert a[0].announce_date == D(2023, 12, 1) and a[1].amount == 2.5 and a[1].pay_date == D(2024, 2, 25)
     assert a[2].child_symbol == "KID" and a[2].parent_cost_fraction == 0.8 and a[3].validate_complete() == []
+
+
+# ---- 4b. regression: no ModifyOrder when the rounded stop equals the live stop ----------------------------------
+def _stop_modifies(er):
+    return [e for e in er.events if e["kind"] == "STOP_MODIFY"]
+
+
+def test_sub_tick_dividend_does_not_submit_a_modify_order_but_a_real_one_does():
+    # entry 100, stop 96. A Rs0.01 dividend rounds back up to the same 0.05 tick (96.00): nothing to modify.
+    tiny_v, tiny_bars = _div_world(amount=0.01)
+    tiny = S.run(_flat_scenario(), bars=tiny_bars, dividends=tiny_v.dividends, adjust_stops_for_dividends=True)
+    assert tiny.ledger.dividend_events                                                     # the dividend itself is still accrued
+    assert _stop_modifies(tiny) == []                                                      # ... but no pointless ModifyOrder
+    assert tiny.ledger.positions["A"].stop == 96.0
+    assert not [f for f in tiny.ledger.fills if f["side"] == "SELL"]
+    # a genuine dividend still moves the live stop and the ledger together
+    real_v, real_bars = _div_world(amount=5.0)
+    real = S.run(_flat_scenario(), bars=real_bars, dividends=real_v.dividends, adjust_stops_for_dividends=True)
+    mods = _stop_modifies(real)
+    assert len(mods) == 1 and mods[0]["stop"] == 91.0 and real.ledger.positions["A"].stop == 91.0
+    assert not [f for f in real.ledger.fills if f["side"] == "SELL"]

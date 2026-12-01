@@ -41,6 +41,21 @@ class CostConfig(_Strict):
     as_of: date = date(2026, 12, 1)
 
 
+class EventPolicyConfig(_Strict):
+    """Conservative demerger handling for research runs (adjustments/event_policy.py). Off by default.
+
+    When enabled: demergers are NEVER price-adjusted; entries are excluded from `entry_block_before_sessions` before an event
+    until `warmup_sessions` fresh sessions exist after it; indicators restart at the event; and the coverage-attestation
+    requirement is waived for ENTRY ELIGIBILITY ONLY (the data gate and its UNVERIFIED label are not touched). Other
+    exclusions (unexplained jumps, incomplete split/bonus records, unresolved lineage, missing sessions) stay in force, each
+    for `contamination_days` calendar days."""
+
+    enabled: bool = False
+    entry_block_before_sessions: int = Field(5, ge=1)
+    warmup_sessions: int = Field(50, ge=1)
+    contamination_days: int = Field(100, ge=0)
+
+
 class CorporateActionSettings(_Strict):
     """See docs/CORPORATE_ACTIONS_DESIGN.md."""
 
@@ -50,6 +65,7 @@ class CorporateActionSettings(_Strict):
     entry_block_sessions: int = Field(5, ge=1)
     assumed_notice_days: int = Field(7, ge=0)
     adjust_stops_for_dividends: bool = True  # lower stops by the dividend so the ex-date drop is not a false stop
+    event_policy: EventPolicyConfig = EventPolicyConfig()
 
 
 class BacktestSettings(_Strict):

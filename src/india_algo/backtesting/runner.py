@@ -10,6 +10,7 @@ from dataclasses import asdict
 import nautilus_trader
 import pandas as pd
 
+from india_algo.adjustments.event_policy import EventPolicy
 from india_algo.backtesting import metrics as M
 from india_algo.backtesting.config import BacktestSettings
 from india_algo.backtesting.data import MarketData
@@ -28,11 +29,34 @@ def _hash(obj) -> str:
     return hashlib.sha256(json.dumps(obj, default=str, sort_keys=True).encode()).hexdigest()
 
 
+def build_event_policy(settings: BacktestSettings, md: MarketData) -> EventPolicy | None:
+    """The demerger event policy when enabled in settings (see adjustments/event_policy.py), else None."""
+    ep = settings.corporate_actions.event_policy
+    if not ep.enabled:
+        return None
+    if md.research_eligibility is None:
+        raise ValueError(
+            "corporate_actions.event_policy.enabled needs market data loaded with research_contamination_days "
+            "(load_market_data(..., research_contamination_days=settings.corporate_actions.event_policy.contamination_days))"
+        )
+    return EventPolicy(
+        md.actions,
+        md.sessions(),
+        entry_block_before_sessions=ep.entry_block_before_sessions,
+        warmup_sessions=ep.warmup_sessions,
+    )
+
+
 def build_strategy(settings: BacktestSettings, md: MarketData) -> MomentumBreakout:
-    """Signals from the SIGNAL view; prices/ATR/stops expressed in EXEC units (see docs/CORPORATE_ACTIONS_DESIGN.md)."""
+    """Signals from the SIGNAL view; prices/ATR/stops expressed in EXEC units (see docs/CORPORATE_ACTIONS_DESIGN.md).
+    With the event policy on, indicators restart at every demerger and need a fresh warm-up."""
+    policy = build_event_policy(settings, md)
+    kw = (
+        {"reset_dates": policy.reset_dates(), "reset_warmup": policy.warmup} if policy is not None else {}
+    )
     if md.signal_bars is not None:
-        return MomentumBreakout(settings.strategy, md.signal_bars, md.benchmark, exec_bars=md.bars)
-    return MomentumBreakout(settings.strategy, md.bars, md.benchmark)
+        return MomentumBreakout(settings.strategy, md.signal_bars, md.benchmark, exec_bars=md.bars, **kw)
+    return MomentumBreakout(settings.strategy, md.bars, md.benchmark, **kw)
 
 
 CA_POLICY = [
@@ -76,11 +100,20 @@ def run_backtest(
         assumed_notice_days=ca.assumed_notice_days,
     )
 
+    policy = build_event_policy(settings, md)
+    # Research mode (event policy on): the coverage-ATTESTATION requirement is waived for entry eligibility only; the gate
+    # (data_status, banner) still sees the strict eligibility and stays UNVERIFIED.
+    elig = md.research_eligibility if policy is not None else md.eligibility
+
     def entry_filter(sym: str, day: pd.Timestamp) -> str | None:
-        if md.eligibility is not None:
-            why = md.eligibility.reason(sym, day)
+        if elig is not None:
+            why = elig.reason(sym, day)
             if why:
                 return f"BLOCKED {why}"
+        if policy is not None:
+            why = policy.blocks_entry(sym, day)
+            if why:
+                return why
         return guard.blocks_entry(sym, day) if guard else None
 
     def exit_override(sym: str, day: pd.Timestamp) -> str | None:
@@ -124,6 +157,30 @@ def run_backtest(
         ]
     )
 
+    event_report: dict[str, pd.DataFrame] = {}
+    if policy is not None:
+        violations = policy.verify_no_position_across(trades, open_pos)
+        if violations:
+            raise RuntimeError("event policy invariant violated (held through a demerger): " + "; ".join(violations))
+        dec = er.decisions if len(er.decisions) else pd.DataFrame(columns=["day", "symbol", "event", "reason"])
+        blocked = dec[dec["event"] == "ENTRY_BLOCKED"] if "event" in dec else dec
+        planned = dec[dec["event"] == "EXIT_PLANNED"] if "event" in dec else dec
+        excluded = blocked.reindex(columns=["day", "symbol", "reason"]).reset_index(drop=True)
+        # every blocked entry says WHY: the event policy, the announce-date guard, or another eligibility exclusion
+        def _source(reason: str) -> str:
+            if reason.startswith("EVENT_POLICY"):
+                return "event_policy"
+            return "eligibility" if reason.startswith("BLOCKED") else "ca_guard"
+
+        excluded["source"] = excluded["reason"].astype(str).map(_source)
+        event_report = {
+            "windows": policy.windows_frame(),
+            "excluded_entries": excluded,
+            "forced_exits": planned.reindex(columns=["day", "symbol", "reason"])
+            .loc[lambda f: f["reason"].astype(str).str.startswith("CORPORATE_ACTION")]
+            .reset_index(drop=True),
+        }
+
     eq_series = equity.set_index("date")["equity"]
     m = M.equity_metrics(eq_series, settings.initial_cash, settings.risk_free_annual)
     tm = M.trade_metrics(trades, equity, fills, settings.initial_cash) if len(equity) else {}
@@ -163,6 +220,7 @@ def run_backtest(
         "window": [lo.date().isoformat(), hi.date().isoformat()],
         "n_symbols": len(bars),
         "benchmark": md.benchmark_symbol,
+        "data_provider": md.provider,
         "data_hashes": md.hashes,
         "engine": f"nautilus_trader {nautilus_trader.__version__}",
         "python": platform.python_version(),
@@ -172,8 +230,20 @@ def run_backtest(
         "corporate_actions": {
             "n_actions": len(md.actions),
             "n_dividends": len(divs),
-            "blocked_symbols": sorted(md.eligibility.blocked_symbols()) if md.eligibility else [],
+            "blocked_symbols": sorted(elig.blocked_symbols()) if elig else [],
         },
+        "event_policy": (
+            {
+                **json.loads(settings.corporate_actions.event_policy.model_dump_json()),
+                "n_events": len(event_report["windows"]),
+                "n_excluded_entries": len(event_report["excluded_entries"]),
+                "excluded_entries_by_source": event_report["excluded_entries"]["source"].value_counts().to_dict(),
+                "n_forced_exits": len(event_report["forced_exits"]),
+                "positions_held_through_event": 0,
+            }
+            if policy is not None
+            else None
+        ),
     }
     return BacktestResult(
         equity=equity,
@@ -192,7 +262,9 @@ def run_backtest(
         cost_warnings=sorted(cost_model.warnings),
         cost_mode=cost_model.mode,
         cost_unresolved=cost_model.unresolved(),
-        ca_blocks=(md.eligibility.lines() if md.eligibility is not None else []),
+        ca_blocks=(elig.lines() if elig is not None else []),
+        event_report=event_report,
+        provider=md.provider,
         ca_policy=[
             *CA_POLICY,
             *(
@@ -201,6 +273,16 @@ def run_backtest(
                     f"{ca.assumed_notice_days} days before ex_date"
                 ]
                 if guard and guard.assumed_notice_count
+                else []
+            ),
+            *(
+                [
+                    "EVENT POLICY (research mode): demergers are not price-adjusted; entries are excluded around each "
+                    f"event and until {policy.warmup} fresh sessions exist; indicators restart at the event; no position "
+                    "crosses an event (verified after the run). Coverage attestation is waived for entry eligibility ONLY: "
+                    "the data gate and its UNVERIFIED label are unchanged."
+                ]
+                if policy is not None
                 else []
             ),
             *md.ca_notes,

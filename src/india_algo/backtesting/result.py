@@ -36,6 +36,8 @@ class BacktestResult:
     ca_blocks: list[str] = field(default_factory=list)
     ca_policy: list[str] = field(default_factory=list)
     dividends: pd.DataFrame = field(default_factory=pd.DataFrame)
+    event_report: dict = field(default_factory=dict)
+    provider: str = ""
     dividend_income: float = 0.0
 
     @property
@@ -44,7 +46,7 @@ class BacktestResult:
 
     @property
     def banner(self) -> str:
-        b = banner_for(self.data_status)
+        b = banner_for(self.data_status, self.provider or None)
         if self.cost_status != "verified":
             b += (" COSTS: the charge schedule is NOT fully verified (pending, extrapolated or open-issue rates; see "
                   "cost disclosure); net returns may be misstated.")

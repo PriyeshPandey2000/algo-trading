@@ -32,17 +32,20 @@ class DataStatus(StrEnum):
 BANNERS = {
     DataStatus.SYNTHETIC: "SYNTHETIC DATA: pipeline demonstration only. These numbers say NOTHING about any "
     "real market, strategy or edge.",
-    DataStatus.UNVERIFIED: "UNVERIFIED DATA: FYERS corporate-action adjustment has NOT been verified "
-    "(Nestle 2024-01 split / Reliance 2024-10 bonus checks not passed). RESULTS ARE NOT RELIABLE.",
-    DataStatus.UNRELIABLE: "UNRELIABLE DATA: evidence that prices are NOT corporate-action adjusted (or inconsistent). "
+    DataStatus.UNVERIFIED: "UNVERIFIED DATA{src}: corporate-action coverage is NOT attested and historical price "
+    "adjustments are NOT verified (the data-integrity gate has not passed; reasons are listed in the report). "
     "RESULTS ARE NOT RELIABLE.",
-    DataStatus.VERIFIED: "Data checks passed (split/bonus-adjusted; NOT dividend-adjusted; universe is today's "
+    DataStatus.UNRELIABLE: "UNRELIABLE DATA{src}: evidence that prices are NOT corporate-action adjusted (or inconsistent). "
+    "RESULTS ARE NOT RELIABLE.",
+    DataStatus.VERIFIED: "Data checks passed{src} (split/bonus-adjusted; NOT dividend-adjusted; universe is today's "
     "constituents, not point-in-time => survivorship bias).",
 }
 
 
-def banner_for(status: DataStatus) -> str:
-    return BANNERS[status]
+def banner_for(status: DataStatus, provider: str | None = None) -> str:
+    """Report banner. `provider` names the stored data source so the label is never mistaken for another one's."""
+    src = f" (provider: {provider})" if provider and status is not DataStatus.SYNTHETIC else ""
+    return BANNERS[status].format(src=src) if "{src}" in BANNERS[status] else BANNERS[status]
 
 
 @dataclass

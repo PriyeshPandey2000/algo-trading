@@ -1,6 +1,6 @@
 # TejHQ sample audit
 
-Dataset revision `206d8d0e869f3e136ebad03aab7de05e25287207`; run 2026-12-01 15:48 IST. Aggregate statistics only (vendor data is not redistributable and is not included).
+Dataset revision `206d8d0e869f3e136ebad03aab7de05e25287207`; run 2026-12-01 16:10 IST. Aggregate statistics only (vendor data is not redistributable and is not included).
 
 ## 1. TejHQ raw vs official NSE bhavcopy (full market, every row)
 
@@ -29,14 +29,14 @@ Dates compared: **13**; clean (identical rows and values): **13**; total NSE row
 - Index sessions missing from TejHQ: 0 []
 - TejHQ sessions absent from the (cached) index calendar: 0 (meaningful only when the index cache is complete)
 - Thin days (fewer than 50% of the usual number of symbols traded): 0 []
-- Sample symbols with any missing official-calendar session: 1 of 58 (worst missing ratio 10.72%).
+- Sample symbols with any missing official-calendar session: 1 of 60 (worst missing ratio 10.72%).
 
 ## 3. Corporate actions (sample, in window)
 
-- Modelled actions: 453 (27 split/bonus, 421 dividends, 5 demergers); incomplete records: 5; unmodelled (rights/buyback/merger/other): 14.
+- Modelled actions: 477 (27 split/bonus, 443 dividends, 7 demergers); incomplete records: 8; unmodelled (rights/buyback/merger/other): 14.
 - Split/bonus factor vs observed ex-date price move: {'CONSISTENT': 24, 'INCONSISTENT': 1}.
 - Bonus ratio convention (num=bonus, den=held) vs reverse across ALL NSE bonuses since 2016: {'num_is_bonus_den_is_held': 198, 'reverse': 11}.
-- Large (>15%) one-day moves in the sample: 57; of which without any action within 4 days and not a long-halt gap: 29.
+- Large (>15%) one-day moves in the sample: 59; of which without any action within 4 days and not a long-halt gap: 29.
 - Unmodelled actions with a visible price effect (>5%): 0 of 14.
 - Ticker-reuse suspects (ISIN change after >30-day gap): 0.
 - Series gaps (EQ history holes while trading in BE/BZ; NOT filled, periods blocked in the derived coverage): 2 (NSE:ADANIPOWER-EQ BE 2022-08-25..2024-03-15 (133), NSE:JIOFIN-EQ BE 2023-08-21..2023-09-01 (10)).
@@ -77,7 +77,10 @@ Incomplete action records (blocked around the event):
 - NSE:ITC-EQ 2025-01-06 DEMERGER: DEMERGER NSE:ITC-EQ: documented parent_cost_fraction in (0,1) required; DEMERGER NSE:ITC-EQ 2025-01-06: child_symbol missing
 - NSE:MOTHERSON-EQ 2022-01-14 DEMERGER: DEMERGER NSE:MOTHERSON-EQ: documented parent_cost_fraction in (0,1) required; DEMERGER NSE:MOTHERSON-EQ 2022-01-14: child_symbol missing
 - NSE:RELIANCE-EQ 2023-07-20 DEMERGER: DEMERGER NSE:RELIANCE-EQ: documented parent_cost_fraction in (0,1) required; DEMERGER NSE:RELIANCE-EQ 2023-07-20: child_symbol missing
+- NSE:SIEMENS-EQ 2025-04-07 DEMERGER: DEMERGER NSE:SIEMENS-EQ: documented parent_cost_fraction in (0,1) required; DEMERGER NSE:SIEMENS-EQ 2025-04-07: child_symbol missing
 - NSE:TMPV-EQ 2025-10-14 DEMERGER: DEMERGER NSE:TMPV-EQ: documented parent_cost_fraction in (0,1) required; DEMERGER NSE:TMPV-EQ 2025-10-14: child_symbol missing
+- NSE:VEDL-EQ 2022-03-09 CASH_DIVIDEND: CASH_DIVIDEND NSE:VEDL-EQ 2022-03-09: amount missing
+- NSE:VEDL-EQ 2026-04-30 DEMERGER: DEMERGER NSE:VEDL-EQ: documented parent_cost_fraction in (0,1) required; DEMERGER NSE:VEDL-EQ 2026-04-30: child_symbol missing
 
 ## 4. Nestle / Reliance adjustment check
 
@@ -88,8 +91,8 @@ Incomplete action records (blocked around the event):
 
 ## 5. Data-integrity gate
 
-- As configured (`config/corporate_actions/coverage.csv` is empty): **UNVERIFIED**. Reasons: ["58 symbol(s) blocked for incomplete corporate-action coverage: ['NSE:ADANIENT-EQ', 'NSE:ADANIPORTS-EQ', 'NSE:ADANIPOWER-EQ', 'NSE:APOLLOHOSP-EQ', 'NSE:ASIANPAINT-EQ', 'NSE:AXISBANK-EQ', 'NSE:BAJAJ-AUTO-EQ', 'NSE:BAJAJFINSV-EQ', 'NSE:BAJFINANCE-EQ', 'NSE:BEL-EQ', 'NSE:BHARTIARTL-EQ', 'NSE:BSE-EQ', 'NSE:CANBK-EQ', 'NSE:CIPLA-EQ', 'NSE:COALINDIA-EQ'] ...", 'NSE:ADANIENT-EQ 2021-11-30..2026-11-30 NO_COVERAGE: no attestation that the corporate-action record set is complete for this period']
-- What-if, adopting the DERIVED coverage evidence (tejhq_coverage_generated.csv, contamination window 100 days): **UNVERIFIED**; blocked symbol-periods: 36 across 16 symbols.
+- As configured (`config/corporate_actions/coverage.csv` is empty): **UNVERIFIED**. Reasons: ["60 symbol(s) blocked for incomplete corporate-action coverage: ['NSE:ADANIENT-EQ', 'NSE:ADANIPORTS-EQ', 'NSE:ADANIPOWER-EQ', 'NSE:APOLLOHOSP-EQ', 'NSE:ASIANPAINT-EQ', 'NSE:AXISBANK-EQ', 'NSE:BAJAJ-AUTO-EQ', 'NSE:BAJAJFINSV-EQ', 'NSE:BAJFINANCE-EQ', 'NSE:BEL-EQ', 'NSE:BHARTIARTL-EQ', 'NSE:BSE-EQ', 'NSE:CANBK-EQ', 'NSE:CIPLA-EQ', 'NSE:COALINDIA-EQ'] ...", 'NSE:ADANIENT-EQ 2021-11-30..2026-11-30 NO_COVERAGE: no attestation that the corporate-action record set is complete for this period']
+- What-if, adopting the DERIVED coverage evidence (tejhq_coverage_generated.csv, contamination window 100 days): **UNVERIFIED**; blocked symbol-periods: 44 across 18 symbols.
 - The derived coverage is evidence from a price-consistency audit, not an exchange attestation, so it is NOT placed in `config/`. Adopting it is a human decision.
   - blocked: NSE:ADANIENT-EQ 2023-01-27..2023-08-30 PARTIAL_COVERAGE: no attestation that the corporate-action record set is complete for this period
   - blocked: NSE:ADANIENT-EQ 2023-12-05..2024-03-14 PARTIAL_COVERAGE: no attestation that the corporate-action record set is complete for this period

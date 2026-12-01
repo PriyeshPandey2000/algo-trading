@@ -113,14 +113,33 @@ class MomentumBreakout:
         bars: dict[str, pd.DataFrame],
         benchmark: pd.DataFrame,
         exec_bars: dict[str, pd.DataFrame] | None = None,
+        reset_dates: dict[str, list[pd.Timestamp]] | None = None,
+        reset_warmup: int = 50,
     ) -> None:
-        """`bars` = SIGNAL view. `exec_bars` (optional) = EXEC view; when given, candidates/stops are in exec units."""
+        """`bars` = SIGNAL view. `exec_bars` (optional) = EXEC view; when given, candidates/stops are in exec units.
+
+        `reset_dates` (symbol -> event dates): the symbol's indicators RESTART at each date (features are computed per
+        segment, so nothing before the event feeds anything after it) and no entry signal is produced until `reset_warmup`
+        sessions of the new segment exist (the signal session included). See adjustments/event_policy.py."""
         self.p = params
         ok = market_filter(benchmark, params.market_sma_period)
         self.features = {}
         for s, df in bars.items():
             scale = (exec_bars[s]["close"] / df["close"]) if exec_bars is not None and s in exec_bars else None
-            self.features[s] = compute_features(df, ok, params, scale)
+            cuts = sorted({pd.Timestamp(d) for d in (reset_dates or {}).get(s, [])})
+            if not cuts:
+                self.features[s] = compute_features(df, ok, params, scale)
+                continue
+            starts = [0] + [int(df.index.searchsorted(c)) for c in cuts]          # first row on/after each event
+            starts = sorted({i for i in starts if i < len(df)})
+            parts = []
+            for k, a in enumerate(starts):
+                b = starts[k + 1] if k + 1 < len(starts) else len(df)
+                f = compute_features(df.iloc[a:b], ok, params, None if scale is None else scale.iloc[a:b])
+                if a > 0:                                                         # post-event segment: fresh warm-up
+                    f.loc[f.index[: max(reset_warmup - 1, 0)], "entry"] = False
+                parts.append(f)
+            self.features[s] = pd.concat(parts)
         by_day: dict[pd.Timestamp, list[tuple[float, float, str, float, float]]] = {}
         for sym, f in self.features.items():
             hit = f[f["entry"]]

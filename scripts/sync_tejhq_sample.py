@@ -19,7 +19,7 @@ from india_algo.marketdata.nse_index import NseIndexProvider
 from india_algo.marketdata.store import ParquetStore
 from india_algo.vendors.tejhq import TejhqDataset, TejhqHistoricalProvider, to_corporate_actions, to_fyers_symbol
 
-EXTRAS = ["ADANIPOWER", "VBL", "MOTHERSON", "ZYDUSLIFE", "PIDILITIND", "HAL", "CANBK", "TVSMOTOR"]
+EXTRAS = ["ADANIPOWER", "VBL", "MOTHERSON", "ZYDUSLIFE", "PIDILITIND", "HAL", "CANBK", "TVSMOTOR", "SIEMENS", "VEDL"]
 BENCH = "NSE:NIFTY50-INDEX"
 
 

@@ -15,7 +15,7 @@ record date is a holiday or the T+2 era) is derived, then checked against the pr
 | SIEMENS | ENRIN | 2025-04-07 | 2025-04-07 | 1:1 | 76.18 / 23.82 | 0.571 | inputs verified |
 | TMPV (was TATAMOTORS) | TMCV | 2025-10-14 | 2025-10-14 | 1:1 | 68.85 / 31.15 | 0.599 | inputs verified |
 | HINDUNILVR | KWIL | 2025-12-05 | 2025-12-05 | 1:1 | 98.09 / 1.91 | 0.950 | inputs verified |
-| VEDL | VAML, VEDPOWER, VOGL, VISL | 2026-05-01 | 2026-04-30 (1 May is a market holiday) | 1:1 **for each** of 4 | 52.34 / 7.15, 12.23, 21.49, 6.79 | 0.351 | **BLOCKED**: 4 children not representable in the action model; a further Vedanta demerger (surplus assets) is referenced in a filing dated 2026-07-30 (title seen, document not read) |
+| VEDL | VAML, VEDPOWER, VOGL, VISL | 2026-05-01 | 2026-04-30 (1 May is a market holiday) | 1:1 **for each** of 4 | 52.34 / 7.15, 12.23, 21.49, 6.79 | 0.351 | **BLOCKED**: 4 children not representable in the action model; a separate Vedanta Real Estate demerger was only board-approved on 2026-07-30 (no record/effective date, see section 5) |
 
 "Inputs verified" = ratio, record date and cost split are in the issuer's own filing. Child symbols come from the NSE bhavcopy (ISIN to ticker). Only
 four child ISINs (JIOFIN, MSUMI, KWIL, VEDPOWER) were found in an official document; ENRIN, ITCHOTELS, TMCV, VAML, VOGL and VISL are bhavcopy-observed.
@@ -55,8 +55,23 @@ Residual (small, unmodelled): holders received an instrument worth about Rs40 fa
 
 ## 4. Unresolved corporate actions
 * MOTHERSON 2022: merger leg of the composite scheme (record date 2022-01-25) is absent from the vendor feed.
-* VEDL 2026: multi-child demerger not representable; a further surplus-asset demerger is referenced in a 2026-07-30 filing (not read; dates and ratio unknown).
+* VEDL 2026: multi-child demerger not representable in the action model (handled as ONE event by the event policy).
 * Price-factor policy for all seven demergers (section 2).
 * Child ISINs for ENRIN, ITCHOTELS, TMCV, VAML, VOGL, VISL not tied to an issuer document.
 * From earlier audit: 13 rights/buyback/merger/other rows (none with a >5% price effect), ADANIPOWER BE-series hole (policy: not filled, blocked), 29 unexplained >15% moves
   (mostly Adani group, 2023-2024) awaiting review, no attested completeness for any symbol.
+
+## 5. Event-feed check (2026-12-01)
+All seven demergers are in the converted feed (`data/reference/tejhq_actions.csv`) as `DEMERGER` with the symbol and ex-date above and **no**
+cost fraction (so none is price-adjusted); the event policy turns each into a window (`event_windows.csv`).
+* **Siemens 2025-04-07**: in the feed. Record date and 1:1 ratio are in Siemens' letter of 2025-03-25; the bhavcopy shows the price step on that date.
+* **Vedanta 2026-04-30**: in the feed as one event (record date 2026-05-01 is a market holiday; the price step is on 04-30 in the bhavcopy). The four
+  children are not modelled (the policy does not need them: the parent history is reset and the children are separate symbols).
+  Vedanta's later *Real Estate* demerger into Vedanta Property Platforms (letter VEDL/Sec./SE/26-27/80, 2026-07-30; turnover 0.001% of Vedanta) is a
+  **board-approved draft scheme only**: subject to approvals, no record or effective date. It is therefore **not** an event and is not in the feed.
+* **Motherson / SAMIL**: the feed has the demerger (2022-01-14) only. The merger leg is official (MSSL letters of 2022-01-12 and 2022-01-28 and the
+  MSWIL Information Memorandum: Record Date 2 = 2022-01-25, 51 MSSL shares per 10 SAMIL shares, SAMIL's 33.43% stake in MSSL cancelled, share count
+  315.79 cr to 451.76 cr). It is a **share issue for an acquisition, not a split/bonus**: there is no mechanical price break (bhavcopy closes
+  176.10, 174.15, 176.75 around 2022-01-25..28), so no price adjustment and no event is invented. The symbol was renamed MOTHERSUMI to MOTHERSON on
+  2022-06-09 (same ISIN; lineage verified). The company's size and business mix did change; the strategy uses price/volume only.
+* **Not evidenced**: a vendor VEDL cash dividend on 2022-03-09 has no amount (`INCOMPLETE_ACTION`, blocked; unresolved).

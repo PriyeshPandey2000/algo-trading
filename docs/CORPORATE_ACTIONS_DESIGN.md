@@ -69,3 +69,29 @@ Excluding blocked symbols lets a run proceed but **never** upgrades its label.
 ## 8. What needs external input (cannot be done offline)
 FYERS data and its adjustment behaviour; a corporate-action feed with completeness statements (NSE corporate-actions data, or a vendor); documented demerger
 cost-basis fractions; lineage evidence (ISIN continuity); a dividend-inclusive Nifty 50 TRI for fair benchmarking.
+
+## 9. Demerger event policy (research mode, opt-in)
+Superseding note for section 2/3: a demerger's `parent_cost_fraction` is a **tax cost allocation, not a market-price factor**
+(see `docs/DEMERGER_REVIEW.md`: on the ex-date the market moved by very different amounts), and a market-implied ex-date factor
+would absorb unrelated market movement. Under the event policy neither is applied. Instead (`adjustments/event_policy.py`,
+`corporate_actions.event_policy.enabled: true` in `config/backtest.yaml`; default off):
+
+0. `entry_block_before_sessions` must be >= 1: a signal at the close of the session *before* the event fills at the event's open, sized on the
+   pre-event basis (ATR, stop distance) but filled on the post-event price.
+1. every DEMERGER action in the feed is an **event** (complete or not); the parent's price history stays raw;
+2. new entries are excluded from `entry_block_before_sessions` (5) before the event until `warmup_sessions` (50) fresh sessions
+   exist after it; only that window is excluded, never the stock's whole history;
+3. no position is held through an event: the announce-date-based guard forces the exit (as before) and the run **fails loudly**
+   if any trade or open position still spans an event (`EventPolicy.verify_no_position_across`);
+4. at the event the symbol's indicators restart (the strategy computes features per segment, so nothing before the event feeds
+   anything after it); the first signal comes only after the 50th post-event session, signal session included;
+5. parent and child (and a rename stitched by lineage across the event) are never joined;
+6. the report lists the windows, every blocked entry (with its `source`: `event_policy`, `ca_guard` or `eligibility`, because most blocked
+   entries are other exclusions such as DATA_GAP, not events) and every forced exit (`event_windows.csv`, `event_excluded_entries.csv`,
+   `event_forced_exits.csv`, and the manifest `event_policy` block).
+
+Research eligibility: the *absence of a coverage attestation* no longer blocks entries (otherwise nothing could trade while the
+gate is closed), but every other exclusion stays: unexplained jumps and incomplete split/bonus records and unresolved lineage
+(each for `contamination_days` = 100 calendar days) and `DATA_GAP` (sessions missing inside a symbol's own range, e.g. a BE-series
+period; the EQ hole is never filled). **The data gate does not see this relaxation**: it still receives the strict eligibility,
+so the label stays UNVERIFIED and results stay NOT RELIABLE.

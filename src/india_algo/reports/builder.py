@@ -223,6 +223,8 @@ def write_report(r: BacktestResult, outdir: str | Path, title: str = "Backtest r
     r.open_positions.to_csv(out / "open_positions.csv", index=False)
     r.dividends.to_csv(out / "dividends.csv", index=False)
     pd.DataFrame({"blocked": r.ca_blocks}).to_csv(out / "blocked_symbols.csv", index=False)
+    for name, frame in (r.event_report or {}).items():
+        frame.to_csv(out / f"event_{name}.csv", index=False)
     manifest = {k: v for k, v in r.manifest.items() if not k.startswith("_")}
     manifest.update({"banner": r.banner, "data_status": r.data_status.value, "reliable": r.reliable,
                      "cost_status": r.cost_status, "cost_mode": r.cost_mode, "cost_unresolved": r.cost_unresolved,

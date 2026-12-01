@@ -136,6 +136,14 @@ class DailyDriver(NTStrategy):
     def _ev(self, ns: int, kind: str, symbol: str = "", **kw) -> None:
         self.d_events.append({"ns": int(ns), "kind": kind, "symbol": symbol, **kw})
 
+    def _modify_stop(self, order, new_stop: float) -> bool:
+        """Move the live stop to `new_stop`. Returns False (and submits NOTHING) when the price, rounded to the instrument's
+        precision, equals the live trigger: Nautilus rejects such a ModifyOrder command with an error log."""
+        if Price(new_stop, PRICE_PRECISION) == order.trigger_price:
+            return False
+        self.modify_order(order, trigger_price=Price(new_stop, PRICE_PRECISION))
+        return True
+
     def _log(self, day, symbol, event, **detail) -> None:
         self.d_decisions.append({"day": day, "symbol": symbol, "event": event, **detail})
 
@@ -308,9 +316,9 @@ class DailyDriver(NTStrategy):
                 if order is None or not order.is_open:
                     raise ExecutionInvariantError(f"{sym}: ledger holds a position but its stop is not live")
                 led.set_stop(sym, new)
-                self.modify_order(order, trigger_price=Price(new, PRICE_PRECISION))
-                self._ev(event.ts_event, "STOP_MODIFY", sym, stop=new)
-                self._log(day, sym, "STOP_RAISED", stop=new)
+                if self._modify_stop(order, new):
+                    self._ev(event.ts_event, "STOP_MODIFY", sym, stop=new)
+                    self._log(day, sym, "STOP_RAISED", stop=new)
 
         # (a2) dividends: entitlement is decided by what is held at THIS close; levels follow the mechanical ex-date drop
         self._accrue_dividends(day, event.ts_event)
@@ -388,9 +396,11 @@ class DailyDriver(NTStrategy):
                     if new is not None and order is not None and order.is_open:
                         new = ceil_tick(new, self._d_a.tick_size)
                         led.set_stop(dv.symbol, new)
-                        self.modify_order(order, trigger_price=Price(new, PRICE_PRECISION))
-                        self._ev(ts, "STOP_MODIFY", dv.symbol, stop=new)
-                        self._log(day, dv.symbol, "STOP_ADJUSTED_FOR_DIVIDEND", stop=new)
+                        if self._modify_stop(order, new):
+                            self._ev(ts, "STOP_MODIFY", dv.symbol, stop=new)
+                            self._log(day, dv.symbol, "STOP_ADJUSTED_FOR_DIVIDEND", stop=new)
+                        else:
+                            self._log(day, dv.symbol, "STOP_UNCHANGED_AFTER_DIVIDEND", stop=new)
 
     def on_stop(self) -> None:
         pass
