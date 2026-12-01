@@ -73,6 +73,7 @@ def build_corporate_action_layer(
     window: tuple[date, date],
     jump_down: float = 0.30,
     jump_up: float = 0.50,
+    contamination_days: int | None = None,
 ) -> CorporateActionLayer:
     """RAW stored frames (column `date`) -> exec/signal views + eligibility. Symbols whose actions are unusable are blocked
     (and left unadjusted), never silently adjusted with partial information."""
@@ -87,16 +88,29 @@ def build_corporate_action_layer(
         rep = validate_daily(raw, sym, jump_down=jump_down, jump_up=jump_up, is_index=sym.endswith("-INDEX"))
         jumps[sym] = [pd.Timestamp(d).date() for i in rep.issues if i.code == "POSSIBLE_UNADJUSTED_ACTION" for d in i.dates]
         acts = by_sym.get(sym, [])
+        usable = [a for a in acts if not a.validate_complete()]
+        for a in acts:
+            if a.validate_complete():
+                notes.append(
+                    f"{sym} {a.kind.value} {a.ex_date}: incomplete record NOT applied ({'; '.join(a.validate_complete())})"
+                )
         try:
-            v = build_views(raw, acts, sym, apply_price_factors=sym not in provider_adjusted)
+            v = build_views(raw, usable, sym, apply_price_factors=sym not in provider_adjusted)
         except ValueError as e:
-            notes.append(f"{sym}: actions unusable ({e}); series left as stored and symbol blocked")
+            notes.append(f"{sym}: usable actions rejected ({e}); series left as stored and symbol blocked")
             v = build_views(raw, [], sym)
         notes.extend(v.unapplied)
         ex[sym], sg[sym] = _frame(v.exec), _frame(v.signal)
         divs.extend(v.dividends)
     el = compute_eligibility(
-        list(raw_frames), window, coverage=coverage, actions=actions, jump_dates=jumps, data_range=ranges, lineage=lineage
+        list(raw_frames),
+        window,
+        coverage=coverage,
+        actions=actions,
+        jump_dates=jumps,
+        data_range=ranges,
+        lineage=lineage,
+        contamination_days=contamination_days,
     )
     return CorporateActionLayer(ex, sg, divs, el, notes)
 
@@ -113,6 +127,7 @@ def load_market_data(
     corporate_actions_path: Path | None = None,
     coverage_path: Path | None = None,
     lineage_path: Path | None = None,
+    contamination_days: int | None = None,
 ) -> MarketData:
     """Read stored candles; build exec/signal views; decide what the results may claim (adjustments.gate)."""
     raw, hashes, metas = {}, {}, {}
@@ -139,7 +154,13 @@ def load_market_data(
     hi = max((d["date"].max() for d in raw.values()), default=bdf["date"].max()).date()
     provider_adj = {s for s, m in metas.items() if m is not None and m.adjustment_status == "adjusted"}
     layer = build_corporate_action_layer(
-        raw, feed, provider_adjusted=provider_adj, coverage=coverage, lineage=lineage, window=(lo, hi)
+        raw,
+        feed,
+        provider_adjusted=provider_adj,
+        coverage=coverage,
+        lineage=lineage,
+        window=(lo, hi),
+        contamination_days=contamination_days,
     )
     gate = assess_data(
         store, [*raw, benchmark_symbol], verification, now, actions=[*spot, *feed], eligibility=layer.eligibility

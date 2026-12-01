@@ -27,3 +27,6 @@ htmlcov/
 dist/
 build/
 .DS_Store
+
+# Third-party vendor data: redistribution is NOT permitted by the vendor terms. Never commit.
+data/vendor/

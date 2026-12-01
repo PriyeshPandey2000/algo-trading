@@ -15,9 +15,11 @@ from india_algo.adjustments.verification import (
     EventEvidence,
     VerificationReport,
     load_verification,
+    merge_pipeline_verification,
     save_verification,
     verify_all,
     verify_event,
+    verify_pipeline,
 )
 from india_algo.adjustments.views import DividendEntitlement, PriceViews, build_views, point_in_time_views
 
@@ -48,9 +50,11 @@ __all__ = [
     "load_coverage",
     "load_lineage",
     "load_verification",
+    "merge_pipeline_verification",
     "point_in_time_views",
     "save_verification",
     "stitch",
     "verify_all",
     "verify_event",
+    "verify_pipeline",
 ]

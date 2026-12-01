@@ -83,7 +83,16 @@ def assess_data(
     verdict = verification.get("verdict")
     if verdict in ("UNADJUSTED", "INCONSISTENT"):
         if statuses == {"adjusted_by_us"}:
-            reasons.append("raw provider data adjusted by our own interface (corporate-action coverage unproven)")
+            # Raw vendor data is stored unadjusted; OUR pipeline adjusts at load time. The raw verdict is expected to be
+            # UNADJUSTED; what must pass is the same Nestle/Reliance check on the pipeline's EXEC views (pipeline_verdict).
+            pv, pt = verification.get("pipeline_verdict"), verification.get("pipeline_verified_at")
+            if pv != "ADJUSTED" or pt is None:
+                reasons.append(
+                    "raw vendor data adjusted by our pipeline, but the pipeline's own Nestle/Reliance check "
+                    f"(on exec views) is {pv or 'missing'}: run scripts/verify_pipeline_adjustment.py"
+                )
+            elif now - datetime.fromisoformat(pt) > timedelta(days=max_age_days):
+                reasons.append("pipeline adjustment verification is stale")
         else:
             return GateResult(DataStatus.UNRELIABLE, [f"verification verdict {verdict}: provider prices not adjusted"])
     elif verdict != "ADJUSTED":

@@ -43,6 +43,10 @@ from an NSE corporate-actions source before any return calculation (planned, M2 
 Two price views, dividends as cash, guarded demergers/delistings, lineage-checked symbol changes, coverage-based blocking: see
 `docs/CORPORATE_ACTIONS_DESIGN.md`. Implemented and tested on synthetic fixtures only; no real feed or FYERS data exists yet.
 
+## 2c. TejHQ source (no broker)
+Raw, exchange-identical prices but an incomplete corporate-action feed (demergers, some bonus ratios, rights/buybacks): see
+`docs/TEJHQ_EVALUATION.md` and `docs/evidence/tejhq_sample_audit.md`. Data stays UNVERIFIED until the gate passes.
+
 ## 3. Window limits
 Standard plan: 5 years of daily candles, the window moves forward each year (so "5 years" ≠ fixed start date).
 Five years includes the 2020–21 recovery and mostly a bull market — **one regime**. Regime analysis in M3 will say

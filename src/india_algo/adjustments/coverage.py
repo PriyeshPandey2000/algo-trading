@@ -104,6 +104,7 @@ def compute_eligibility(
     data_range: dict[str, tuple[date, date]] | None = None,
     lineage: LineageMap | None = None,
     jump_tolerance_days: int = 4,
+    contamination_days: int | None = None,
 ) -> Eligibility:
     """Block (symbol, period) wherever corporate-action completeness cannot be established.
 
@@ -130,17 +131,33 @@ def compute_eligibility(
                     s, g_lo, g_hi, code, "no attestation that the corporate-action record set is complete for this period"
                 )
             )
+
+        def span(event: date, lo: date = lo, hi: date = hi) -> tuple[date, date]:
+            """Whole window by default; with contamination_days only [event-1d, event+N days] (indicator look-back)."""
+            if contamination_days is None:
+                return lo, hi
+            one = pd.Timedelta(days=1).to_pytimedelta()
+            return max(lo, event - one), min(hi, event + pd.Timedelta(days=contamination_days).to_pytimedelta())
+
         for a in by_sym.get(s, []):
             for defect in a.validate_complete():
-                el.blocks.append(BlockReason(s, lo, hi, "INCOMPLETE_ACTION", defect))
+                b_lo, b_hi = span(a.ex_date)
+                if b_lo <= b_hi:
+                    el.blocks.append(BlockReason(s, b_lo, b_hi, "INCOMPLETE_ACTION", defect))
         explaining = [pd.Timestamp(a.ex_date) for a in by_sym.get(s, [])]
         for j in (jump_dates or {}).get(s, []):
             if not any(abs((pd.Timestamp(j) - e).days) <= jump_tolerance_days for e in explaining):
-                el.blocks.append(
-                    BlockReason(
-                        s, lo, hi, "UNEXPLAINED_JUMP", f"large one-day move on {j} with no matching corporate-action record"
+                b_lo, b_hi = span(j)
+                if b_lo <= b_hi:
+                    el.blocks.append(
+                        BlockReason(
+                            s,
+                            b_lo,
+                            b_hi,
+                            "UNEXPLAINED_JUMP",
+                            f"large one-day move on {j} with no matching corporate-action record",
+                        )
                     )
-                )
         if lineage is not None:
             for lk in lineage.unresolved(s):
                 el.blocks.append(

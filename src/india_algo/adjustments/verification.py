@@ -138,3 +138,29 @@ def save_verification(rep: VerificationReport, path: str | Path) -> None:
 def load_verification(path: str | Path) -> dict | None:
     p = Path(path)
     return json.loads(p.read_text()) if p.exists() else None
+
+
+def verify_pipeline(exec_frames: dict, actions: list[CorporateAction], now: datetime) -> VerificationReport:
+    """Run the SAME event check on the pipeline's EXEC views (frames indexed by date). Raw vendor data is expected to read
+    UNADJUSTED; what must read ADJUSTED is what our engine actually trades on."""
+    rep = VerificationReport(verified_at=now.isoformat())
+    for a in actions:
+        df = exec_frames.get(a.symbol)
+        rep.events.append(verify_event(None if df is None else df.reset_index(), a))
+    return rep
+
+
+def merge_pipeline_verification(path: str | Path, rep: VerificationReport) -> dict:
+    """Write pipeline_verdict/pipeline_events into the verification JSON (keeping the raw-data verdict untouched)."""
+    p = Path(path)
+    data = (
+        json.loads(p.read_text())
+        if p.exists()
+        else {"verified_at": rep.verified_at, "verdict": "NO_DATA", "data_hashes": {}, "events": []}
+    )
+    data["pipeline_verdict"] = rep.verdict
+    data["pipeline_verified_at"] = rep.verified_at
+    data["pipeline_events"] = [asdict(e) for e in rep.events]
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps(data, indent=2))
+    return data
