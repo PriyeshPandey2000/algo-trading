@@ -1,0 +1,48 @@
+# All values are research PLACEHOLDERS (untuned), not recommendations. Unknown keys are rejected.
+initial_cash: 1000000
+# start / end: evaluation window (positions start flat; indicators may use earlier history)
+risk_free_annual: 0.0        # excess-return metrics are vs this rate; set e.g. a T-bill yield deliberately
+
+strategy:
+  sma_period: 50
+  breakout_lookback: 20
+  volume_lookback: 20
+  volume_mult: 1.5
+  atr_period: 14
+  market_sma_period: 50
+  stop_atr_mult: 2.0
+  trail_atr_mult: 3.0        # null disables trailing
+  exit_lookback: 20
+  max_hold_bars: 60          # null disables the time exit
+  rank_by: roc               # roc | volume_ratio | breakout_atr
+  rank_lookback: 60
+
+risk:
+  risk_per_trade: 0.005      # 0.5% of equity risked per trade (stop distance)
+  max_positions: 10
+  max_exposure_pct: 1.0      # no leverage
+  max_position_pct: 0.25
+  cash_buffer_pct: 0.01
+  gap_buffer_pct: 0.02
+  max_adv_participation: 0.05
+
+execution:                   # ASSUMPTIONS - daily data cannot tell us these (disclosed in every report)
+  open_half_spread_bps: 5.0
+  stop_slippage_bps: 10.0
+  tick_size: 0.05
+  bar_ordering: fixed        # fixed | adaptive
+  exec_cash_buffer_pct: 0.015
+
+corporate_actions:           # docs/CORPORATE_ACTIONS_DESIGN.md
+  dividend_payment_lag_days: 30     # used when an action has no pay_date
+  dividend_withholding_pct: 0.0     # TDS on dividends NOT modelled by default
+  guard_sessions: 2                 # exit this many sessions before an ANNOUNCED demerger/delisting
+  entry_block_sessions: 5           # no new entries this close to an announced demerger/delisting
+  assumed_notice_days: 7            # if announce_date is missing, assume it was announced this long before ex_date
+  adjust_stops_for_dividends: true  # lower held stops by the dividend so the ex-date price drop cannot trigger a false stop
+
+costs:
+  schedule_path: config/costs/india_equity.yaml
+  strict: false              # true refuses pending / extrapolated / open-issue rates
+  mode: current              # current = FORWARD-LOOKING (today's rates on every date); historical = dated rates
+  as_of: 2026-12-01          # schedule date used in 'current' mode

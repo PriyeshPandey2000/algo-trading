@@ -1,0 +1,34 @@
+# Non-secret settings. Secrets come from environment variables (.env) only.
+# Every key is validated by india_algo.config (unknown keys are rejected).
+
+fyers:
+  plan: standard            # standard | prime  (sets API rate-limit preset)
+  rate_limit_safety: 0.8    # use only 80% of published limits; >3 per-minute breaches = blocked all day
+  history_chunk_days: 360   # FYERS max for daily candles is 366 days/request
+  max_retries: 4
+  rate_limit_backoff_s: 65  # wait this long after a -429 before ONE retry
+  state_dir: .state
+
+data:
+  root: data/raw
+  reference_dir: data/reference
+  history_years: 5          # Standard plan = last 5y of daily candles (window moves yearly)
+  overlap_days: 15          # incremental updates re-fetch this overlap to detect restated (adjusted) history
+  restate_tolerance: 0.002  # 0.2% close mismatch in the overlap => treat history as restated, refetch all
+  jump_flag_down: 0.30      # |1-day close move| beyond these flag POSSIBLE_UNADJUSTED_ACTION
+  jump_flag_up: 0.50
+  max_missing_ratio: 0.02   # >2% of benchmark sessions missing => validation ERROR
+
+universe:
+  # Point-in-time membership is NOT available. These are TODAY's constituents (see docs/DATA_LIMITATIONS.md).
+  constituent_files:
+    - config/universe/nifty50_2026-12-01.csv
+    - config/universe/niftynext50_2026-12-01.csv
+
+  extra_symbols: []         # e.g. ["NSE:PIDILITIND-EQ"]
+  benchmark: "NSE:NIFTY50-INDEX"
+  as_of: 2026-12-01
+
+logging:
+  level: INFO
+  json: true

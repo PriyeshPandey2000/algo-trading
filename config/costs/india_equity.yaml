@@ -1,0 +1,225 @@
+# NSE cash-equity delivery/intraday charges. Audited 2026-12-01 against PRIMARY documents where they could be
+# obtained; every document is archived with SHA-256 in docs/evidence/cost_sources/ (see docs/COST_AUDIT.md).
+#
+# Period semantics: [effective_from, effective_to] inclusive. effective_from: null = start not stated by the source.
+# status:  verified_official  issuer's own document/site (NSE/NCL circulars incl. SEBI gazettes reproduced in them,
+#                             SEBI circular, PIB, CDSL, GST Council)
+#          verified_secondary >=2 independent non-primary sources only
+#          verified_broker    the broker's own published schedule (broker-specific charges)
+#          pending            NOT verified; value is a flagged placeholder, strict mode refuses it
+# open_issue: true = verification knowingly incomplete (see ambiguity). The schedule is NEVER called fully verified
+# while any period in use is pending, extrapolated or an open_issue.
+name: india_equity_nse_cash_fyers_standard
+currency: INR
+components:
+
+  brokerage:
+    description: >-
+      FYERS Standard plan, per executed order - lower of flat cap or % of turnover (BROKER-specific, not an exchange levy)
+    periods:
+      - effective_from: null
+        status: verified_broker
+        retrieved: 2026-12-01
+        source: >-
+          https://fyers.in/charges-list and https://fyers.in/pricing/ (FYERS published schedule; no effective date stated)
+        note: "Delivery: Rs20 or 0.3% whichever lower. Intraday: Rs20 or 0.03% whichever lower. Prime plan is Rs15."
+        ambiguity: >-
+          No FYERS account yet; plan and any negotiated rate unconfirmed. History of FYERS pricing not obtained.
+        values: {flat_per_order: 20.0, delivery_pct: 0.003, intraday_pct: 0.0003}
+
+  stt:
+    description: >-
+      Securities Transaction Tax, equity delivery. Buy: purchaser, sell: seller, on VWAP-based value. Intraday (non-delivery) sell only.
+    periods:
+      - effective_from: 2016-06-01
+        status: verified_official
+        retrieved: 2026-12-01
+        source: >-
+          NSE circular NSE/FATAX/32385 (16-May-2016): delivery purchase 0.1% (purchaser), delivery sale 0.1% (seller), non-delivery sale 0.025% (seller),
+          rates w.e.f. 1-Jun-2016. Unchanged per NSE/FATAX/56235 (1-Apr-2023), NSE/FATAX/63809 (9-Sep-2024) and
+          NSE/FATAX/73524 (31-Mar-2026, quoting Finance Act 2026: delivery "0.1 per cent (No Change)"); NSE page updated 17-Apr-2026 agrees.
+        ambiguity: >-
+          Statute text (Finance (No.2) Act 2004 s.98 table) NOT read: the Income Tax Dept site blocks automated access. Circulars of 2018, 2019 and 2020 are
+          listed by NSE/FATAX/73524 but were not machine-readable and were not read.
+        values: {delivery_buy: 0.001, delivery_sell: 0.001, intraday_buy: 0.0, intraday_sell: 0.00025}
+
+  exchange_txn:
+    description: >-
+      NSE cash-market transaction charge, fraction of traded value, each side (EXCHANGE levy on members; "EQ" series)
+    periods:
+      - effective_from: null
+        effective_to: 2020-12-31
+        status: verified_official
+        retrieved: 2026-12-01
+        source: >-
+          NSE circular NSE/FA/46730 (18-Dec-2020), 'Existing' column: Rs3.25 per lakh each side (member monthly turnover up to Rs1250 crore slab).
+        ambiguity: >-
+          Start date of this rate not stated. Member-volume slabs (3.25 down to 3.00) applied before 1-Oct-2024; the top slab is used here (conservative).
+        values: {rate: 0.0000325}
+      - effective_from: 2021-01-01
+        effective_to: 2023-03-31
+        status: verified_official
+        retrieved: 2026-12-01
+        source: >-
+          NSE/FA/46730: Rs3.45 per lakh each side (up to Rs1250 crore slab), applicable w.e.f. 1-Jan-2021.
+        ambiguity: >-
+          Slab-based for members until 30-Sep-2024; top slab used (conservative). NSE COVID concession of Rs2.75/lakh (NSE/FA/45147, 46225, 47844, 49796, 51855)
+          covered only EQ stocks OUTSIDE Nifty 50 / Nifty Next 50; a stock in TODAY's Nifty 100 that was outside it then could have qualified, so costs may be overstated.
+        values: {rate: 0.0000345}
+      - effective_from: 2023-04-01
+        effective_to: 2024-09-30
+        status: verified_official
+        retrieved: 2026-12-01
+        source: >-
+          NSE/FA/56129 (24-Mar-2023): Rs3.25 per lakh each side (up to Rs1250 crore slab), applicable w.e.f. 1-Apr-2023.
+        ambiguity: >-
+          Same slab / concession caveats as above.
+        values: {rate: 0.0000325}
+      - effective_from: 2024-10-01
+        effective_to: 2026-02-28
+        status: verified_official
+        retrieved: 2026-12-01
+        source: >-
+          NSE/FA/64232 (27-Sep-2024): flat Rs2.97 per lakh each side, w.e.f. 1-Oct-2024 (SEBI/HO/MRD/TPD-1/P/CIR/2024/92 uniform + 'true to label'). NB the 2026 circular cites this as FA/64323; the circular itself is numbered FA/64232.
+        values: {rate: 0.0000297}
+      - effective_from: 2026-03-01
+        status: verified_official
+        retrieved: 2026-12-01
+        source: >-
+          NSE/FA/73061 (27-Feb-2026): Rs306.99 per crore each side (= 3.0699 per lakh), w.e.f. 1-Mar-2026. Total outflow with IPFT unchanged at Rs307/crore.
+        values: {rate: 0.000030699}
+
+  ipft:
+    description: >-
+      NSE Investor Protection Fund Trust contribution (Rs per crore of traded value, each side)
+    periods:
+      - effective_from: null
+        effective_to: 2023-03-31
+        status: verified_official
+        retrieved: 2026-12-01
+        source: >-
+          NSE/FA/56129: 'existing Rs.0.01 per crore'; NSE/FA/73061: contribution 'prior to April 1, 2023'.
+        ambiguity: >-
+          Start date not stated.
+        values: {per_crore: 0.01}
+      - effective_from: 2023-04-01
+        effective_to: 2026-02-28
+        status: verified_official
+        retrieved: 2026-12-01
+        source: >-
+          NSE/FA/56129: recalibrated to Rs10 per crore w.e.f. 1-Apr-2023 (cash segment); NSE/FA/73061 'existing' column shows Rs10 each side until 28-Feb-2026.
+        values: {per_crore: 10.0}
+      - effective_from: 2026-03-01
+        status: verified_official
+        retrieved: 2026-12-01
+        source: >-
+          NSE/FA/73061: Rs0.01 per crore each side w.e.f. 1-Mar-2026.
+        values: {per_crore: 0.01}
+
+  sebi:
+    description: >-
+      SEBI turnover fee (Rs per crore, all purchase and sale transactions in securities other than debt; paid by the broker, billed to clients)
+    periods:
+      - effective_from: 2019-04-01
+        effective_to: 2020-05-31
+        status: verified_official
+        retrieved: 2026-12-01
+        source: >-
+          SEBI gazette SEBI/L.A.D.-N.R.O./G.N./2019/03 (22-Mar-2019, in force 1-Apr-2019), Schedule V Part B cl.3(1): cash 0.00010% of turnover (Rs10 per crore). Read as reproduced in NSE/FA/40632.
+        values: {per_crore: 10.0}
+      - effective_from: 2020-06-01
+        effective_to: 2021-03-31
+        status: verified_official
+        retrieved: 2026-12-01
+        source: >-
+          SEBI gazette SEBI/LAD-NRO/GN/2020/011 (8-May-2020): for 1-Jun-2020 to 31-Mar-2021 brokers pay only 50% of the fee. Read as reproduced in NSE/FA/44514.
+        ambiguity: >-
+          Statutory fee is Rs5/crore in this window; whether brokers passed the 50% to clients is not known. Value shown is the statutory fee.
+        values: {per_crore: 5.0}
+      - effective_from: 2021-04-01
+        effective_to: 2026-01-06
+        status: verified_secondary
+        retrieved: 2026-12-01
+        source: >-
+          INFERRED from SEBI gazette SEBI/L.A.D.-N.R.O./G.N./2019/03 (Rs10/crore) reverting when the SEBI/LAD-NRO/GN/2020/011 concession ends on 31-Mar-2021.
+          No later change to the rate was found; FYERS and Zerodha pages show Rs10/crore. No primary document dated in this window states the rate.
+        ambiguity: >-
+          Absence of an amendment is inferred from searches, not from an exhaustive reading of the consolidated SEBI regulations. The 2023 'Payment of Fees and Mode of Payment
+          (Amendment) Regulations' are reported (secondary summary, not read) to change payment mode only.
+        open_issue: true
+        values: {per_crore: 10.0}
+      - effective_from: 2026-01-07
+        status: pending
+        retrieved: 2026-12-01
+        source: >-
+          SEBI (Stock Brokers) Regulations, 2026 (SEBI/LAD-NRO/GN/2026/291, 7-Jan-2026) repealed the 1992 regulations that held the fee schedule. The restated schedule was NOT located or read. Rs10/crore is carried forward as a PLACEHOLDER (FYERS and Zerodha pages still show Rs10).
+        ambiguity: >-
+          Current statutory rate unverified.
+        open_issue: true
+        values: {per_crore: 10.0}
+
+  stamp:
+    description: >-
+      Stamp duty, BUYER only (fraction of buy value); collected by the clearing corporation
+    periods:
+      - effective_from: 2020-07-01
+        status: verified_official
+        retrieved: 2026-12-01
+        source: >-
+          PIB (Ministry of Finance) 30-Jun-2020: Finance Act 2019 stamp-duty amendments in force 1-Jul-2020 (notifications of 30-Mar-2020; originally 9-Jan-2020 then 1-Apr-2020).
+          Rates: Finance Act 2019 new Article 56A (delivery 0.015%, non-delivery 0.003%; s.9A: collected from the buyer) and NSE page 'Stamp Duty' (updated 3-Oct-2023).
+        ambiguity: >-
+          Gazette text of the notifications not read; Finance Act text was read on a third-party host (indiankanoon) because the official gazette copy was not retrieved. Before 1-Jul-2020 stamp duty was state-specific: not modelled.
+        values: {delivery_buy: 0.00015, intraday_buy: 0.00003}
+
+  gst:
+    description: >-
+      GST on service charges (brokerage, exchange charges, SEBI fee, IPFT, DP). 18% = CGST 9% + SGST 9% (or IGST 18%).
+    periods:
+      - effective_from: 2017-07-01
+        effective_to: 2022-07-17
+        status: verified_official
+        retrieved: 2026-12-01
+        source: >-
+          GST Council consolidated Notification 11/2017-Central Tax (Rate) (to 1-Apr-2019): heading 9971 'Financial and related services' CGST 9%. SEBI fee carried NO GST in this window (see next period).
+        ambiguity: >-
+          SGST / IGST (Notification 8/2017-Integrated Tax (Rate)) notifications and amendments to heading 9971 after 1-Apr-2019 were not read. Whether GST applies to IPFT contributions is unconfirmed (FYERS includes it, Zerodha does not); included here (conservative, negligible amount).
+        open_issue: true
+        values: {rate: 0.18, on_brokerage: 1.0, on_txn: 1.0, on_sebi: 0.0, on_ipft: 1.0, on_clearing: 1.0, on_dp: 1.0}
+      - effective_from: 2022-07-18
+        status: verified_official
+        retrieved: 2026-12-01
+        source: >-
+          SEBI circular SEBI/HO/GSD/TAD/CIR/P/2022/0097 (18-Jul-2022): fees and other charges payable to SEBI subject to GST at 18% w.e.f. 18-Jul-2022 (also quoted by NCL/CMPL/73443). Other charges: Notification 11/2017-CT(Rate); NSE page lists GST 18% payable by brokers, collected from clients.
+        ambiguity: >-
+          Same as above (SGST/IGST notifications and post-2019 amendments to 9971 not read; IPFT GST treatment unconfirmed).
+        open_issue: true
+        values: {rate: 0.18, on_brokerage: 1.0, on_txn: 1.0, on_sebi: 1.0, on_ipft: 1.0, on_clearing: 1.0, on_dp: 1.0}
+
+  dp:
+    description: >-
+      Depository debit charge per scrip on delivery SELL = CDSL charge + FYERS (broker) charge, then GST
+    periods:
+      - effective_from: 2024-10-01
+        status: verified_broker
+        retrieved: 2026-12-01
+        source: >-
+          CDSL DP tariff page (cdslindia.com/DP/CurrentDPs.html): flat Rs3.50 per debit w.e.f. 1-Oct-2024 (official). FYERS charges page: Rs12.5 + GST per scrip = Rs3.5 CDSL + Rs9 FYERS fee (broker's own).
+        ambiguity: >-
+          Broker part (Rs9) is FYERS-specific and unconfirmed without an account. Before 1-Oct-2024 CDSL used a monthly-bill slab (Rs3.25-5.00 from 1-Jun-2024; earlier tariff not obtained) and FYERS's historical fee is unknown: not modelled (flagged as extrapolated).
+          Possible CDSL concessions (female first holder Rs0.25 etc.) ignored.
+        values: {flat_per_scrip: 12.5, gst_applies: 1.0}
+
+  clearing:
+    description: >-
+      NSE Clearing (NCL) clearing/settlement charge on cash-market delivery trades (fraction of value)
+    periods:
+      - effective_from: null
+        status: pending
+        retrieved: 2026-12-01
+        source: >-
+          No NSE Clearing primary document stating a cash-market delivery clearing charge was found (NCL circulars searched). FYERS lists clearing charges as 0 for delivery and intraday; Zerodha lists none. Zero is a PLACEHOLDER, not a verified rate.
+        ambiguity: >-
+          Unverified; likely nil but not proven.
+        open_issue: true
+        values: {rate: 0.0}

@@ -1,0 +1,29 @@
+# Secrets & runtime state (tokens, rate-limit counters, SDK request logs)
+.env
+.env.*
+!.env.example
+.state/
+*.log
+fyersApi.log
+fyersRequests.log
+
+# Market data is large + derived; reproduce via scripts
+data/raw/*
+data/reference/*
+!data/raw/.gitkeep
+!data/reference/.gitkeep
+data/archive/
+reports/output/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+dist/
+build/
+.DS_Store
